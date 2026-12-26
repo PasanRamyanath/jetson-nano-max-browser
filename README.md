@@ -18,13 +18,13 @@ Stock Chromium 112 on JetPack 4.6.6 accelerates **UI, page compositing, 2D canva
 | **Comments, Likes, Subscribe, Search, Live Chat, Recommendations** | Stay live inside Chromium right next to (or behind) the `mpv` window |
 | **Exact Timestamp Resume** | Extension reads `<video>.currentTime`, pauses the browser video, and starts `mpv` at `--start=<sec>` |
 | **On-the-Fly Quality Switching (360p–1080p60 / 1440p / 4K SDR)** | Press **`F`** in `mpv` (`mpv-quality-menu`), filtered to Tegra210 NVDEC codecs (blocks AV1 & 10-bit HDR) |
-| **Subtitles & Auto-Generated Captions** | Loaded automatically via `yt-dlp`; press **`v`** to toggle, **`j`** to cycle languages |
+| **Subtitles & Auto-Generated Captions** | Loaded automatically via `yt-dlp`; press **`c`** or **`v`** to toggle captions, **`J`** (`Shift+J`) to cycle languages |
 | **YouTube Chapters** | Loaded automatically on the `mpv` seekbar; press **`PgUp`** / **`PgDn`** to jump chapters |
 | **Playlists & Queueing** | Full playlists play natively (`<` / `>`, **`F8`** for list); right-click → **Queue in Jetson NVDEC** appends via `/tmp/mpvsocket` |
 | **Playback Speed (0.25×–4×)** | Press **`[`** / **`]`** (pitch-corrected), **`Backspace`** to reset to `1.0×` |
 | **Logged-In / Age-Restricted / Private Videos** | Toggle Chromium cookie passthrough in the extension right-click menu (`--cookies-from-browser=chromium`) |
 | **Other Websites (Twitch, Vimeo, Reddit, HTML5 `<video>`)** | Supports 1,000+ `yt-dlp` sites plus direct `<video src>` extraction fallback |
-| **In-Browser Short Clips / Previews** | Still play normally in Chromium; install `enhanced-h264ify` (block `AV1`) for lighter inline fallback |
+| **In-Browser Short Clips / Previews** | Still play normally in Chromium; built-in `codec_guard.js` automatically blocks AV1 & 10-bit HDR so Chromium serves lighter H.264/VP9 inline |
 
 ## Quick Start (On Your Jetson Nano)
 

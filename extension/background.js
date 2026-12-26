@@ -1,4 +1,5 @@
 const HOST_NAME = "com.jetson.nvdec";
+const YTDLP_HOST_RE = /youtube\.com|youtu\.be|twitch\.tv|vimeo\.com|dailymotion\.com|reddit\.com/i;
 
 function registerContextMenus(useCookies) {
   chrome.contextMenus.removeAll(() => {
@@ -67,10 +68,7 @@ async function sendToHost(action, targetUrl, tabId, isLinkClick) {
     const info = await captureAndPauseTabVideo(tabId);
     startTime = info.currentTime || 0;
     // If on a non-standard page with a direct MP4/WebM/HLS <video src>, prefer it when page URL isn't YouTube/Twitch/Vimeo
-    if (
-      info.directSrc &&
-      !/youtube\.com|youtu\.be|twitch\.tv|vimeo\.com|dailymotion\.com|reddit\.com/i.test(targetUrl)
-    ) {
+    if (info.directSrc && !YTDLP_HOST_RE.test(targetUrl)) {
       finalUrl = info.directSrc;
     }
   }
@@ -112,8 +110,19 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     return;
   }
 
-  const isLink = Boolean(info.linkUrl);
-  const url = info.linkUrl || info.srcUrl || (tab && tab.url);
+  const validLinkUrl =
+    info.linkUrl && /^https?:\/\//i.test(info.linkUrl) ? info.linkUrl : null;
+  const isLink = Boolean(validLinkUrl);
+  const tabUrl = tab && tab.url ? tab.url : "";
+  // Ignore MSE blob:/data: srcUrl on YouTube/Twitch/Vimeo so yt-dlp receives the page URL
+  const validDirectSrc =
+    info.srcUrl &&
+    /^https?:\/\//i.test(info.srcUrl) &&
+    !YTDLP_HOST_RE.test(tabUrl)
+      ? info.srcUrl
+      : null;
+
+  const url = validLinkUrl || validDirectSrc || tabUrl;
   if (!url) return;
 
   const actionMap = {

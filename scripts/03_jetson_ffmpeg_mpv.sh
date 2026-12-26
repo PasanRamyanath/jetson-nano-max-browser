@@ -76,7 +76,6 @@ if [[ ! -x /usr/local/bin/mpv ]]; then
       --enable-egl-x11 \
       --enable-gl-x11 \
       --enable-lua \
-      --enable-libass \
       --enable-alsa \
       --enable-pulse
   ./waf build -j"$(nproc)"

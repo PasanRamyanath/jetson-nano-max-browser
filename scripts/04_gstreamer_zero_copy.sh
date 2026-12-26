@@ -28,11 +28,13 @@ if [[ -z "$URL" ]]; then
 fi
 
 # Prefer H.264 DASH (avc1 + mp4a) for cleanest GStreamer qtdemux/h264parse zero-copy,
-# falling back to VP9 Profile 0 (8-bit) or muxed MP4.
+# falling back to VP9 Profile 0 (8-bit: vp09.00 / vp9) or muxed MP4.
 mapfile -t LINES < <("$YTDLP" \
   --js-runtimes quickjs:/usr/local/bin/qjs \
-  -f "bestvideo[vcodec^=avc1][height<=${MAX_H}]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=vp9][vcodec!^=vp09.02][height<=${MAX_H}]+bestaudio/best[ext=mp4][vcodec^=avc1][height<=${MAX_H}]" \
-  --print "%(vcodec)s" -g "$URL" 2>/dev/null || true)
+  -f "bestvideo[vcodec^=avc1][height<=${MAX_H}]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=vp09.00][height<=${MAX_H}]+bestaudio/bestvideo[vcodec^=vp9][vcodec!^=vp09.02][height<=${MAX_H}]+bestaudio/best[ext=mp4][vcodec^=avc1][height<=${MAX_H}]" \
+  --print "%(vcodec)s" \
+  --print "%(urls)s" \
+  "$URL" 2>/dev/null || true)
 
 if [[ "${#LINES[@]}" -lt 2 ]]; then
   echo "Could not resolve GStreamer stream; falling back to mpv..." >&2
@@ -58,13 +60,18 @@ if [[ -n "$AUDIO_URL" ]]; then
   fi
 fi
 
-# Single muxed progressive MP4 fallback
-exec gst-launch-1.0 \
-  souphttpsrc location="$VIDEO_URL" is-live=false ! \
-  qtdemux name=demux \
-  demux.video_0 ! queue max-size-buffers=0 max-size-time=0 ! h264parse ! \
-    nvv4l2decoder enable-max-performance=1 ! nv3dsink sync=true \
-  demux.audio_0 ! queue ! aacparse ! avdec_aac ! audioconvert ! autoaudiosink
+# Single muxed progressive MP4 fallback (H.264 only; otherwise hand off to mpv)
+if [[ "$VCODEC" == avc1* || "$VCODEC" == h264* ]]; then
+  exec gst-launch-1.0 \
+    souphttpsrc location="$VIDEO_URL" is-live=false ! \
+    qtdemux name=demux \
+    demux.video_0 ! queue max-size-buffers=0 max-size-time=0 ! h264parse ! \
+      nvv4l2decoder enable-max-performance=1 ! nv3dsink sync=true \
+    demux.audio_0 ! queue ! aacparse ! avdec_aac ! audioconvert ! autoaudiosink
+fi
+
+echo "Unsupported codec ($VCODEC) for GStreamer pipeline; falling back to mpv..." >&2
+exec /usr/local/bin/mpv "$URL"
 EOF
 
 sudo chmod +x /usr/local/bin/jetson-gst-play
