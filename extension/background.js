@@ -1,39 +1,51 @@
 const HOST_NAME = "com.jetson.nvdec";
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.create({
-    id: "nvdec-play",
-    title: "Play in Jetson NVDEC (1080p60 mpv)",
-    contexts: ["page", "link", "video"]
+function registerContextMenus(useCookies) {
+  chrome.contextMenus.removeAll(() => {
+    chrome.contextMenus.create({
+      id: "nvdec-play",
+      title: "Play in Jetson NVDEC (1080p60 mpv)",
+      contexts: ["page", "link", "video"]
+    });
+    chrome.contextMenus.create({
+      id: "nvdec-play-4k",
+      title: "Play 4K SDR in Jetson NVDEC (mpv)",
+      contexts: ["page", "link", "video"]
+    });
+    chrome.contextMenus.create({
+      id: "nvdec-queue",
+      title: "Queue in Jetson NVDEC (mpv)",
+      contexts: ["page", "link", "video"]
+    });
+    chrome.contextMenus.create({
+      id: "nvdec-gst",
+      title: "Play Zero-Copy GStreamer (nvv4l2decoder)",
+      contexts: ["page", "link", "video"]
+    });
+    chrome.contextMenus.create({
+      id: "nvdec-cookies",
+      type: "checkbox",
+      checked: Boolean(useCookies),
+      title: "Pass Chromium Cookies (logged-in / private videos)",
+      contexts: ["action", "page"]
+    });
   });
-  chrome.contextMenus.create({
-    id: "nvdec-play-4k",
-    title: "Play 4K SDR in Jetson NVDEC (mpv)",
-    contexts: ["page", "link", "video"]
-  });
-  chrome.contextMenus.create({
-    id: "nvdec-queue",
-    title: "Queue in Jetson NVDEC (mpv)",
-    contexts: ["page", "link", "video"]
-  });
-  chrome.contextMenus.create({
-    id: "nvdec-gst",
-    title: "Play Zero-Copy GStreamer (nvv4l2decoder)",
-    contexts: ["page", "link", "video"]
-  });
-  chrome.contextMenus.create({
-    id: "nvdec-cookies",
-    type: "checkbox",
-    checked: false,
-    title: "Pass Chromium Cookies (logged-in / private videos)",
-    contexts: ["action", "page"]
-  });
-});
+}
 
 async function getCookieSetting() {
   const data = await chrome.storage.local.get({ useCookies: false });
   return Boolean(data.useCookies);
 }
+
+chrome.runtime.onInstalled.addListener(async () => {
+  const useCookies = await getCookieSetting();
+  registerContextMenus(useCookies);
+});
+
+chrome.runtime.onStartup.addListener(async () => {
+  const useCookies = await getCookieSetting();
+  registerContextMenus(useCookies);
+});
 
 async function captureAndPauseTabVideo(tabId) {
   try {

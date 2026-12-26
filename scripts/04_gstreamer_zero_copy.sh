@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== [04] Zero-Copy GStreamer NVDEC Wrapper (nvv4l2decoder ! nv3dsink) ==="
+echo "=== [04] Zero-Copy GStreamer NVDEC Wrapper (Dual-Stream DASH + Progressive) ==="
 
 # Clear potentially stale GStreamer plugin cache
 rm -rf "$HOME/.cache/gstreamer-1.0"
@@ -16,7 +16,7 @@ sudo tee /usr/local/bin/jetson-gst-play >/dev/null << 'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Ultra-low-CPU zero-copy NVDEC playback for progressive H.264 / direct streams
+# Ultra-low-CPU zero-copy NVDEC playback for YouTube DASH (1080p60 / 4K SDR) & direct streams
 # Usage: jetson-gst-play <URL> [max_height]
 URL="${1:-}"
 MAX_H="${2:-1080}"
@@ -27,19 +27,40 @@ if [[ -z "$URL" ]]; then
   exit 1
 fi
 
-STREAM_URL="$("$YTDLP" \
+# Prefer H.264 DASH (avc1 + mp4a) for cleanest GStreamer qtdemux/h264parse zero-copy,
+# falling back to VP9 Profile 0 (8-bit) or muxed MP4.
+mapfile -t LINES < <("$YTDLP" \
   --js-runtimes quickjs:/usr/local/bin/qjs \
-  -f "best[ext=mp4][vcodec^=avc1][height<=${MAX_H}]/best[ext=mp4][protocol=https]/best[protocol=https]" \
-  -g "$URL" | head -n 1)"
+  -f "bestvideo[vcodec^=avc1][height<=${MAX_H}]+bestaudio[acodec^=mp4a]/bestvideo[vcodec^=vp9][vcodec!^=vp09.02][height<=${MAX_H}]+bestaudio/best[ext=mp4][vcodec^=avc1][height<=${MAX_H}]" \
+  --print "%(vcodec)s" -g "$URL" 2>/dev/null || true)
 
-if [[ -z "$STREAM_URL" ]]; then
-  echo "No progressive stream found; falling back to mpv..." >&2
+if [[ "${#LINES[@]}" -lt 2 ]]; then
+  echo "Could not resolve GStreamer stream; falling back to mpv..." >&2
   exec /usr/local/bin/mpv "$URL"
 fi
 
-# Keep decoded frames inside video/x-raw(memory:NVMM) end-to-end
+VCODEC="${LINES[0]}"
+VIDEO_URL="${LINES[1]}"
+AUDIO_URL="${LINES[2]:-}"
+
+# Dual-stream DASH (1080p60 / 4K SDR)
+if [[ -n "$AUDIO_URL" ]]; then
+  if [[ "$VCODEC" == avc1* || "$VCODEC" == h264* ]]; then
+    exec gst-launch-1.0 \
+      souphttpsrc location="$VIDEO_URL" is-live=false ! qtdemux ! queue max-size-buffers=0 max-size-time=0 ! \
+        h264parse ! nvv4l2decoder enable-max-performance=1 ! nv3dsink sync=true \
+      souphttpsrc location="$AUDIO_URL" is-live=false ! decodebin ! queue ! audioconvert ! audioresample ! autoaudiosink
+  elif [[ "$VCODEC" == vp9* || "$VCODEC" == vp09* ]]; then
+    exec gst-launch-1.0 \
+      souphttpsrc location="$VIDEO_URL" is-live=false ! matroskademux ! queue max-size-buffers=0 max-size-time=0 ! \
+        nvv4l2decoder enable-max-performance=1 ! nv3dsink sync=true \
+      souphttpsrc location="$AUDIO_URL" is-live=false ! decodebin ! queue ! audioconvert ! audioresample ! autoaudiosink
+  fi
+fi
+
+# Single muxed progressive MP4 fallback
 exec gst-launch-1.0 \
-  souphttpsrc location="$STREAM_URL" is-live=false ! \
+  souphttpsrc location="$VIDEO_URL" is-live=false ! \
   qtdemux name=demux \
   demux.video_0 ! queue max-size-buffers=0 max-size-time=0 ! h264parse ! \
     nvv4l2decoder enable-max-performance=1 ! nv3dsink sync=true \
@@ -47,4 +68,4 @@ exec gst-launch-1.0 \
 EOF
 
 sudo chmod +x /usr/local/bin/jetson-gst-play
-echo "=== [04] Done (/usr/local/bin/jetson-gst-play installed) ==="
+echo "=== [04] Done (/usr/local/bin/jetson-gst-play with dual-stream DASH zero-copy installed) ==="

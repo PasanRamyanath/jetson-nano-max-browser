@@ -10,13 +10,19 @@ echo "=== [03] Building jetson-ffmpeg (libnvmpi) + FFmpeg 4.2 + mpv (EGL/nvmpi-c
 echo "[*] Installing FFmpeg & mpv build dependencies..."
 sudo apt-get update
 sudo apt-get install -y \
-  git cmake build-essential pkg-config yasm nasm autoconf automake libtool \
-  libv4l-dev libass-dev libfreetype6-dev libfribidi-dev libfontconfig1-dev \
+  git curl cmake build-essential pkg-config yasm nasm autoconf automake libtool \
+  libssl-dev libv4l-dev libass-dev libfreetype6-dev libfribidi-dev libfontconfig1-dev \
   libegl1-mesa-dev libgles2-mesa-dev libgl1-mesa-dev \
   libx11-dev libxext-dev libxrandr-dev libxinerama-dev libxss-dev libxv-dev \
   libasound2-dev libpulse-dev libluajit-5.1-dev libuchardet-dev \
   libjpeg-dev liblcms2-dev libarchive-dev libbluray-dev libdvdread-dev \
   python3-minimal
+
+# Ensure NVIDIA Jetson Multimedia API headers exist (required by jetson-ffmpeg)
+if [[ ! -d /usr/src/jetson_multimedia_api ]]; then
+  echo "[*] Installing nvidia-l4t-jetson-multimedia-api..."
+  sudo apt-get install -y nvidia-l4t-jetson-multimedia-api
+fi
 
 # 1. Build and install jocover/jetson-ffmpeg (libnvmpi)
 echo "[*] Building jetson-ffmpeg (libnvmpi)..."
@@ -85,18 +91,24 @@ mkdir -p "$HOME/.config/mpv/scripts" "$HOME/.config/mpv/script-opts"
 sed "s|__HOME__|$HOME|g" "$ROOT_DIR/config/mpv.conf" > "$HOME/.config/mpv/mpv.conf"
 cp "$ROOT_DIR/config/input.conf" "$HOME/.config/mpv/input.conf"
 
-# 5. Install mpv-quality-menu for on-the-fly YouTube quality switching (press 'F')
-echo "[*] Installing mpv-quality-menu Lua script..."
-curl -fsSL "https://raw.githubusercontent.com/christoph-heinrich/mpv-quality-menu/master/quality-menu.lua" \
+# 5. Install mpv-quality-menu v4.1.2 (last release compatible with mpv v0.34.1; v4.2.0+ requires mpv >= 0.39.0)
+echo "[*] Installing mpv-quality-menu v4.1.2 (mpv 0.34.1 compatible)..."
+curl -fsSL "https://github.com/christoph-heinrich/mpv-quality-menu/releases/download/v4.1.2/quality-menu.lua" \
   -o "$HOME/.config/mpv/scripts/quality-menu.lua"
 
-cat > "$HOME/.config/mpv/script-opts/quality-menu.conf" << 'EOF'
+cat > "$HOME/.config/mpv/script-opts/quality-menu.conf" << EOF
 # Press F in mpv to switch YouTube video resolution, Alt+f for audio
 up_binding=UP WHEEL_UP
 down_binding=DOWN WHEEL_DOWN
 select_binding=ENTER MBTN_LEFT
 close_menu_binding=ESC MBTN_RIGHT F
 fetch_formats=yes
+ytdl_ver=yt-dlp
 EOF
 
-echo "=== [03] Done (mpv configured with hwdec=nvmpi-copy & quality menu on key 'F') ==="
+# Symlink yt-dlp into /usr/local/bin so quality-menu.lua v4.1.2 finds our Python 3.11 yt-dlp on PATH
+if [[ -x "$HOME/.venvs/ytdlp/bin/yt-dlp" ]]; then
+  sudo ln -sf "$HOME/.venvs/ytdlp/bin/yt-dlp" /usr/local/bin/yt-dlp
+fi
+
+echo "=== [03] Done (mpv configured with hwdec=nvmpi-copy, PBO anti-stutter & quality-menu v4.1.2) ==="

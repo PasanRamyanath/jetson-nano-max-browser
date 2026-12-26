@@ -21,6 +21,7 @@ logging.basicConfig(
 MPV_BIN = "/usr/local/bin/mpv"
 GST_BIN = "/usr/local/bin/jetson-gst-play"
 IPC_SOCKET = "/tmp/mpvsocket"
+ALLOWED_SCHEMES = ("http://", "https://", "file://")
 
 
 def read_message():
@@ -74,8 +75,8 @@ def handle_request(req):
     start_time = req.get("startTime", 0)
     use_cookies = bool(req.get("useCookies", False))
 
-    if not url:
-        return {"ok": False, "error": "Missing URL"}
+    if not url or not url.lower().startswith(ALLOWED_SCHEMES):
+        return {"ok": False, "error": "Invalid or missing URL"}
 
     logging.info("Action=%s start=%s cookies=%s url=%s", action, start_time, use_cookies, url)
 
@@ -90,6 +91,8 @@ def handle_request(req):
     if action == "play_4k":
         cmd.append("--profile=4k-sdr")
     if isinstance(start_time, (int, float)) and start_time >= 2:
+        # Override mpv's save-position-on-quit with the exact browser timestamp
+        cmd.append("--no-resume-playback")
         cmd.append(f"--start={int(start_time)}")
     if use_cookies:
         cmd.append("--ytdl-raw-options-append=cookies-from-browser=chromium")

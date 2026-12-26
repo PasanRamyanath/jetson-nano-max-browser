@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Jetson NVDEC Video Handoff",
-  "version": "1.0.0",
-  "description": "Hand off YouTube and HTML5 browser videos to Jetson Nano NVDEC (mpv / GStreamer) while preserving timestamp, quality menu, subtitles, chapters, and playlists.",
+  "version": "1.1.0",
+  "description": "Hand off YouTube and HTML5 browser videos to Jetson Nano NVDEC (mpv / GStreamer) while blocking AV1/10-bit HDR in-browser to stop CPU stutter.",
   "permissions": [
     "activeTab",
     "scripting",
@@ -16,6 +16,14 @@
   "background": {
     "service_worker": "background.js"
   },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["codec_guard.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    }
+  ],
   "commands": {
     "play-nvdec": {
       "suggested_key": {
