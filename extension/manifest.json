@@ -1,0 +1,27 @@
+{
+  "manifest_version": 3,
+  "name": "Jetson NVDEC Video Handoff",
+  "version": "1.0.0",
+  "description": "Hand off YouTube and HTML5 browser videos to Jetson Nano NVDEC (mpv / GStreamer) while preserving timestamp, quality menu, subtitles, chapters, and playlists.",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "contextMenus",
+    "nativeMessaging",
+    "storage"
+  ],
+  "action": {
+    "default_title": "Play in Jetson NVDEC (Alt+Shift+V)"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "play-nvdec": {
+      "suggested_key": {
+        "default": "Alt+Shift+V"
+      },
+      "description": "Play current video in Jetson NVDEC (mpv)"
+    }
+  }
+}
